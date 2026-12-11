@@ -1,0 +1,90 @@
+name: DevSecOps - Trivy Container Image Scan
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write # publication du SARIF dans Security > Code scanning
+
+env:
+  # Même version que trivy.yml et que le justfile. À figer ensuite par digest (@sha256:...).
+  TRIVY_IMAGE: aquasec/trivy:0.74.0
+  # Image durcie : multi-stage, distroless, non-root (Dockerfile.vulnerable a servi de référence)
+  DOCKERFILE: Dockerfile.hardened
+
+jobs:
+  docker-build-and-scan:
+    name: Build & Scan Docker Image (Trivy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Build Docker image
+        run: docker build -f "$DOCKERFILE" -t "python-insecure-app:${GITHUB_SHA}" .
+
+      - name: Image facts (taille, utilisateur)
+        run: |
+          IMG="python-insecure-app:${GITHUB_SHA}"
+          SIZE=$(docker image inspect -f '{{.Size}}' "$IMG")
+          USER_CFG=$(docker image inspect -f '{{.Config.User}}' "$IMG")
+          {
+            echo "## Image ${DOCKERFILE}"
+            echo "| Taille | Utilisateur |"
+            echo "|---|---|"
+            echo "| $((SIZE / 1024 / 1024)) Mo | ${USER_CFG:-root (aucune directive USER)} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Inventaire complet (toutes sévérités, non bloquant) : alimente Code scanning
+      - name: Trivy inventory (SARIF, all severities)
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivycache"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD:/src" -w /src \
+            -v "$RUNNER_TEMP/trivycache:/root/.cache/trivy" \
+            -e TRIVY_DISABLE_TELEMETRY=true \
+            "$TRIVY_IMAGE" image \
+              --skip-version-check \
+              --scanners vuln \
+              --format sarif --output trivy-image-results.sarif \
+              "python-insecure-app:${GITHUB_SHA}"
+
+      # Quality gate : HIGH/CRITICAL pour lesquelles un correctif existe
+      - name: Trivy quality gate (HIGH/CRITICAL, fixed only)
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD:/src" -w /src \
+            -v "$RUNNER_TEMP/trivycache:/root/.cache/trivy" \
+            -e TRIVY_DISABLE_TELEMETRY=true \
+            "$TRIVY_IMAGE" image \
+              --skip-version-check \
+              --skip-db-update \
+              --scanners vuln \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --exit-code 1 \
+              --format table \
+              "python-insecure-app:${GITHUB_SHA}"
+
+      - name: Upload SARIF to Code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3.39.6
+        with:
+          sarif_file: trivy-image-results.sarif
+          category: trivy-image
+
+      - name: Upload SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-image-results.sarif
+          path: trivy-image-results.sarif
+          retention-days: 14

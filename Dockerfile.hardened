@@ -1,0 +1,55 @@
+# syntax=docker/dockerfile:1
+# Dockerfile.hardened : image de production durcie (TP DevSecOps, partie 9)
+#   - multi-stage : les outils de build restent dans le stage builder
+#   - runtime distroless : ni shell, ni gestionnaire de paquets, ni curl/wget
+#   - utilisateur nonroot (UID 65532), code et dépendances en lecture seule
+# Images de base figées par digest (index multi-architecture), relevés le 2026-12-11
+
+# =============================================================================
+# STAGE 1 : BUILDER
+# Même distribution et même Python que l'image distroless (Debian 13, Python 3.13) :
+# le venv pointe vers /usr/bin/python3, qui existe aussi dans l'image finale.
+# =============================================================================
+FROM debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS builder
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV VIRTUAL_ENV=/opt/venv
+RUN python3 -m venv "${VIRTUAL_ENV}"
+
+# --require-hashes : chaque paquet est vérifié contre le hash du lockfile
+COPY requirements/common.txt /tmp/requirements.txt
+RUN "${VIRTUAL_ENV}/bin/pip" install --no-cache-dir --require-hashes --no-deps \
+        -r /tmp/requirements.txt
+
+# pip et uv viennent de base.in (outillage) : inutiles à l'exécution, ils
+# donneraient à un attaquant de quoi télécharger et installer du code.
+RUN "${VIRTUAL_ENV}/bin/python3" -m pip uninstall -y uv pip
+
+# =============================================================================
+# STAGE 2 : RUNTIME DISTROLESS NON-ROOT
+# =============================================================================
+FROM gcr.io/distroless/python3-debian13:nonroot@sha256:ea9e345788506e3b546f48ac256f461ab4c98bd08360878ae27fb1ec500304f0 AS runtime
+
+LABEL project="Python Insecure App" \
+      service="FastAPI" \
+      security.hardened="distroless-nonroot"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:/usr/bin:/bin"
+
+WORKDIR /app
+
+# Copie SANS --chown : les fichiers appartiennent à root. L'utilisateur nonroot
+# peut les lire et les exécuter, mais pas les modifier après une compromission.
+COPY --from=builder /opt/venv /opt/venv
+COPY app ./app
+
+USER nonroot:nonroot
+
+EXPOSE 1337
+ENTRYPOINT ["/opt/venv/bin/python3", "-m", "fastapi", "run", "app/main.py", "--port", "1337"]
