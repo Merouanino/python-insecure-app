@@ -14,8 +14,8 @@ permissions:
 env:
   # Même version que trivy.yml et que le justfile. À figer ensuite par digest (@sha256:...).
   TRIVY_IMAGE: aquasec/trivy:0.74.0
-  # Étape 4 du TP : remplacer par Dockerfile.hardened
-  DOCKERFILE: Dockerfile.vulnerable
+  # Image durcie : multi-stage, distroless, non-root (Dockerfile.vulnerable a servi de référence)
+  DOCKERFILE: Dockerfile.hardened
 
 jobs:
   docker-build-and-scan:
