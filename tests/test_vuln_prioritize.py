@@ -219,3 +219,13 @@ def test_ctrl_c_keeps_partial_result(online, monkeypatch):
 def test_no_nvd(online):
     run(["--cve", "CVE-2099-0021", "--no-nvd", "-f", "json"])
     assert not any("nvd" in u for u in online)
+
+
+@pytest.mark.parametrize(
+    "url", ["file:///etc/passwd", "ftp://example.com/x", "http://example.com/"]
+)
+def test_only_https_is_allowed(url):
+    with pytest.raises(ValueError):
+        vp.http_get_json(url)
+    with pytest.raises(vp.urllib.error.URLError):
+        vp.https_only_opener().open(url, timeout=1)

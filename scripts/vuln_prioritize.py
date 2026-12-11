@@ -23,6 +23,7 @@ import csv
 import datetime as dt
 import json
 import os
+import ssl
 import sys
 import time
 import urllib.error
@@ -305,13 +306,34 @@ def use_system_certificates() -> bool:
     return True
 
 
+def https_only_opener() -> urllib.request.OpenerDirector:
+    """Client HTTP limité au protocole HTTPS.
+
+    urlopen() accepte aussi file://, ftp:// et http:// : une URL manipulée
+    pourrait lui faire lire un fichier local. Cet opener n'enregistre que le
+    gestionnaire HTTPS : tout autre schéma est refusé (URLError), y compris
+    lors d'une redirection.
+    """
+    opener = urllib.request.OpenerDirector()
+    for handler in (
+        urllib.request.ProxyHandler(),  # respecte HTTPS_PROXY
+        urllib.request.HTTPSHandler(context=ssl.create_default_context()),
+        urllib.request.HTTPRedirectHandler(),
+        urllib.request.HTTPDefaultErrorHandler(),
+        urllib.request.HTTPErrorProcessor(),
+        urllib.request.UnknownHandler(),  # schéma non géré -> URLError
+    ):
+        opener.add_handler(handler)
+    return opener
+
+
 def http_get_json(url: str, headers: dict | None = None) -> dict:
     if urllib.parse.urlparse(url).scheme != "https":
         raise ValueError(f"URL non HTTPS refusée : {url}")
     req = urllib.request.Request(
         url, headers={"User-Agent": USER_AGENT, **(headers or {})}
     )
-    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:  # nosec B310 - schéma HTTPS vérifié ci-dessus
+    with https_only_opener().open(req, timeout=HTTP_TIMEOUT) as resp:
         return json.load(resp)
 
 
