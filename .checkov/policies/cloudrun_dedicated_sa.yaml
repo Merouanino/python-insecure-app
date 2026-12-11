@@ -1,0 +1,13 @@
+# Règle personnalisée (TP DevSecOps, partie 10)
+# Sans service_account, Cloud Run utilise le compte Compute par défaut, souvent
+# doté du rôle Editor sur tout le projet.
+metadata:
+  name: "Ensure Cloud Run services run with a dedicated service account"
+  id: "CKV2_ESIEA_3"
+  category: "IAM"
+definition:
+  cond_type: "attribute"
+  resource_types:
+    - "google_cloud_run_v2_service"
+  attribute: "template.service_account"
+  operator: "exists"

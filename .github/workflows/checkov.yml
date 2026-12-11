@@ -1,0 +1,80 @@
+name: DevSecOps - Checkov IaC Security Scan
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write # publication du SARIF dans Security > Code scanning
+
+env:
+  # Versions figées (à figer ensuite par digest @sha256:...)
+  CHECKOV_IMAGE: bridgecrew/checkov:3.4.14
+  TERRAFORM_IMAGE: hashicorp/terraform:1.17.3
+
+jobs:
+  checkov-iac:
+    name: Checkov IaC Quality Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Validité : un code "sûr" mais invalide ne sert à rien
+      - name: Terraform fmt & validate (infra/)
+        run: |
+          docker run --rm -v "$PWD/infra:/infra" -w /infra "$TERRAFORM_IMAGE" fmt -check -diff
+          docker run --rm -v "$PWD/infra:/infra" -w /infra "$TERRAFORM_IMAGE" init -backend=false -input=false
+          docker run --rm -v "$PWD/infra:/infra" -w /infra "$TERRAFORM_IMAGE" validate
+
+      # Inventaire complet (non bloquant) : tous les Terraform et tous les Dockerfiles
+      - name: Checkov inventory (SARIF, whole repository)
+        if: success() || failure()
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$CHECKOV_IMAGE" \
+            --directory . \
+            --framework terraform dockerfile \
+            --skip-path infra/.terraform \
+            --external-checks-dir .checkov/policies \
+            --soft-fail \
+            --output sarif --output-file-path .
+
+      # Quality gate 1 : l'infrastructure Terraform
+      - name: Checkov gate - Terraform (infra/)
+        if: success() || failure()
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$CHECKOV_IMAGE" \
+            --directory infra \
+            --framework terraform \
+            --skip-path infra/.terraform \
+            --external-checks-dir .checkov/policies \
+            --compact --quiet
+
+      # Quality gate 2 : l'image réellement déployée (partie 9)
+      - name: Checkov gate - Dockerfile.hardened
+        if: success() || failure()
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$CHECKOV_IMAGE" \
+            --file Dockerfile.hardened \
+            --framework dockerfile \
+            --compact --quiet
+
+      - name: Upload SARIF to Code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: results_sarif.sarif
+          category: checkov
+
+      - name: Upload SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: checkov-results.sarif
+          path: results_sarif.sarif
+          retention-days: 14
