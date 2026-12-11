@@ -1,0 +1,17 @@
+# Règle personnalisée (TP DevSecOps, partie 10)
+# Checkov 3.4.14 n'a aucune règle sur l'IAM Cloud Run : un service invocable par
+# tout Internet passait inaperçu.
+metadata:
+  name: "Ensure Cloud Run services are not invokable by allUsers or allAuthenticatedUsers"
+  id: "CKV2_ESIEA_1"
+  category: "IAM"
+definition:
+  cond_type: "attribute"
+  resource_types:
+    - "google_cloud_run_v2_service_iam_member"
+    - "google_cloud_run_service_iam_member"
+  attribute: "member"
+  operator: "not_within"
+  value:
+    - "allUsers"
+    - "allAuthenticatedUsers"

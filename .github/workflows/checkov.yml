@@ -40,6 +40,7 @@ jobs:
             --directory . \
             --framework terraform dockerfile \
             --skip-path infra/.terraform \
+            --external-checks-dir .checkov/policies \
             --soft-fail \
             --output sarif --output-file-path checkov-reports
           mv checkov-reports/*.sarif checkov-results.sarif
@@ -52,6 +53,7 @@ jobs:
             --directory infra \
             --framework terraform \
             --skip-path infra/.terraform \
+            --external-checks-dir .checkov/policies \
             --compact --quiet
 
       # Quality gate 2 : l'image réellement déployée (partie 9)

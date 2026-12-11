@@ -1,0 +1,15 @@
+# Règle personnalisée (TP DevSecOps, partie 10)
+# Une image référencée par un tag (:latest, :1.2) peut changer sans que le code change.
+# On exige un digest @sha256:, ou la variable var.app_image dont la validation
+# Terraform impose ce même digest.
+metadata:
+  name: "Ensure Cloud Run container images are pinned by digest"
+  id: "CKV2_ESIEA_2"
+  category: "SUPPLY_CHAIN"
+definition:
+  cond_type: "attribute"
+  resource_types:
+    - "google_cloud_run_v2_service"
+  attribute: "template.containers.image"
+  operator: "regex_match"
+  value: '^(.*@sha256:[a-f0-9]{64}|var\.app_image)$'

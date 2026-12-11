@@ -1,0 +1,14 @@
+# Règle personnalisée (TP DevSecOps, partie 10)
+# Le réseau "default" est créé avec des règles permissives préexistantes :
+# l'application doit avoir son propre VPC.
+metadata:
+  name: "Ensure firewall rules are not attached to the default VPC network"
+  id: "CKV2_ESIEA_4"
+  category: "NETWORKING"
+definition:
+  cond_type: "attribute"
+  resource_types:
+    - "google_compute_firewall"
+  attribute: "network"
+  operator: "not_equals"
+  value: "default"
