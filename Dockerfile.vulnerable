@@ -1,0 +1,24 @@
+# Dockerfile.vulnerable : NE JAMAIS UTILISER EN PRODUCTION (TP DevSecOps, partie 9)
+# Accumule volontairement les 3 erreurs critiques de conteneurisation.
+
+# ERREUR 3 : image complète (~1 Go), des centaines de paquets OS et un compilateur
+FROM python:3.13
+
+WORKDIR /app
+
+# ERREUR 2 : outils d'attaque ajoutés à ceux déjà présents (bash, gcc, git, apt...)
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    netcat-openbsd \
+    vim
+
+# Adaptation au projet : pas de requirements.txt, mais un lockfile avec hashes
+COPY requirements/common.txt requirements/common.txt
+RUN pip install -r requirements/common.txt
+
+COPY app ./app
+
+# ERREUR 1 : aucune directive USER, le conteneur s'exécute en root (UID 0)
+EXPOSE 1337
+CMD ["python3", "-m", "fastapi", "run", "app/main.py", "--port", "1337"]
