@@ -1,0 +1,7 @@
+# CVE non atteignables par l'application (analyse d'atteignabilité)
+# Format : un identifiant par ligne, puis la justification en commentaire.
+# Chaque ligne doit être revue par un Security Champion et datée.
+
+CVE-2026-48818  # starlette StaticFiles (UNC paths) : aucun StaticFiles dans app/, conteneur Linux - revu le 2026-12-10
+CVE-2026-54283  # starlette request.form() : aucun endpoint de formulaire dans app/ - revu le 2026-12-10
+# CVE-2025-62727  # starlette en-têtes Range : à confirmer à la lecture de l'avis avant de l'activer

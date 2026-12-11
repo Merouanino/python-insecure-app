@@ -1,0 +1,4 @@
+{
+  "requirements/dev*": 1,
+  "requirements/*": 3
+}
