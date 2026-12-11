@@ -182,3 +182,4 @@ infra/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfplan
+results_sarif.sarif

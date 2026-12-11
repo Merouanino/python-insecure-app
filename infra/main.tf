@@ -101,6 +101,8 @@ resource "google_service_account" "app" {
 # -----------------------------------------------------------------------------
 # 4. STOCKAGE : bucket applicatif privé, versionné, journalisé
 # -----------------------------------------------------------------------------
+# Même exception que CKV_GCP_62 ci-dessous, déclarée pour Semgrep qui ne lit pas les checkov:skip
+# nosemgrep: terraform.gcp.security.gcp-cloud-storage-logging.gcp-cloud-storage-logging
 resource "google_storage_bucket" "access_logs" {
   # checkov:skip=CKV_GCP_62:Bucket de destination des journaux d'accès : journaliser ses propres accès créerait une boucle. Ses accès sont tracés par Cloud Audit Logs (Data Access). Revu par Merouane, 2026-12-11
   name                        = "esiea-python-insecure-app-access-logs"

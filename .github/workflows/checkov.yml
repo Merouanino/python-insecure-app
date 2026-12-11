@@ -42,8 +42,7 @@ jobs:
             --skip-path infra/.terraform \
             --external-checks-dir .checkov/policies \
             --soft-fail \
-            --output sarif --output-file-path checkov-reports
-          mv checkov-reports/*.sarif checkov-results.sarif
+            --output sarif --output-file-path .
 
       # Quality gate 1 : l'infrastructure Terraform
       - name: Checkov gate - Terraform (infra/)
@@ -67,9 +66,9 @@ jobs:
 
       - name: Upload SARIF to Code scanning
         if: always()
-        uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3.39.6
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          sarif_file: checkov-results.sarif
+          sarif_file: results_sarif.sarif
           category: checkov
 
       - name: Upload SARIF artifact
@@ -77,5 +76,5 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: checkov-results.sarif
-          path: checkov-results.sarif
+          path: results_sarif.sarif
           retention-days: 14
