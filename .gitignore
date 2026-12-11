@@ -176,3 +176,9 @@ cython_debug/
 .zap/
 openbao/
 .env_temp
+
+# Terraform
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
