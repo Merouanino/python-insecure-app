@@ -33,6 +33,8 @@ RUN "${VIRTUAL_ENV}/bin/python3" -m pip uninstall -y uv pip
 # =============================================================================
 FROM gcr.io/distroless/python3-debian13:nonroot@sha256:ea9e345788506e3b546f48ac256f461ab4c98bd08360878ae27fb1ec500304f0 AS runtime
 
+# checkov:skip=CKV_DOCKER_2:Image déployée sur Cloud Run, qui ignore HEALTHCHECK. La santé est vérifiée par les sondes startup_probe et liveness_probe déclarées dans infra/main.tf. Revu par Merouane, 2026-12-11
+
 LABEL project="Python Insecure App" \
       service="FastAPI" \
       security.hardened="distroless-nonroot"
